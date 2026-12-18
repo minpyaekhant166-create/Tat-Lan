@@ -421,7 +421,7 @@ def mentor_stream(body: MentorQuestion, user=Depends(current)):
             yield event(done=True)
 
         except Exception as e:
-            print("MENTOR ERROR:", type(e).name, flush=True)
+            print("MENTOR ERROR:", type(e).__name__, flush=True)
 
             if isinstance(e, requests.HTTPError):
                 print("AI HTTP STATUS:", e.response.status_code, flush=True)
