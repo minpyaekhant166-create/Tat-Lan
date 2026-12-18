@@ -1,0 +1,9 @@
+.env
+*.db
+*.db-*
+__pycache__/
+venv/
+buildenv/
+build/
+dist/
+server_url.txt

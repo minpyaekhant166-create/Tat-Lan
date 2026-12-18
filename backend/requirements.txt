@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+python-multipart
+requests
+faster-whisper
+av>=14.0.1
+Pillow>=10
+
+numpy
