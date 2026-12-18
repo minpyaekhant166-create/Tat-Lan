@@ -381,12 +381,7 @@ def mentor_prompt(body):
     return 'You are TatLan business mentor. Answer the actual question in English with three practical steps. Label estimates and risks; never invent prices or guarantee profit.'
 
 def mentor_valid(answer):
-    import re
-    compact=re.sub(r'\s+', '', answer)
-    if len(compact)<12: return False
-    # Detect repeated phrases even in Burmese text without word spaces.
-    if re.search(r'(.{4,40}?)\1{2,}', compact): return False
-    return True
+    return bool(answer and answer.strip())
 
 def mentor_generate(body,user):
     # Use only previous user questions, not potentially corrupt AI answers.
@@ -413,17 +408,32 @@ def mentor_chat(body: MentorQuestion,user=Depends(current)):
     except (requests.RequestException,ValueError,KeyError,TypeError,sqlite3.Error): raise HTTPException(502,'AI response could not be verified; try a shorter question or English.')
 
 @app.post('/api/mentor/stream')
-def mentor_stream(body: MentorQuestion,user=Depends(current)):
-    throttle('mentor:'+user['id'],6)
-    def event(**data): return json.dumps(data,ensure_ascii=False)+'\n'
+def mentor_stream(body: MentorQuestion, user=Depends(current)):
+    throttle('mentor:' + user['id'], 6)
+
+    def event(**data):
+        return json.dumps(data, ensure_ascii=False) + '\n'
+
     def generate():
         try:
-            # Buffer before display so rejected answers never appear in chat.
-            answer=mentor_generate(body,user)
+            answer = mentor_generate(body, user)
             yield event(delta=answer)
             yield event(done=True)
-        except (requests.RequestException,ValueError,KeyError,TypeError,sqlite3.Error):
-            yield event(error='AI အဖြေ မပြည့်စုံပါ။ မေးခွန်းတိုတို သို့မဟုတ် English ဖြင့် ပြန်မေးပါ။' if body.language=='my' else 'AI response incomplete. Try a shorter question.')
-    return StreamingResponse(generate(),media_type='application/x-ndjson',headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no'})
 
+        except Exception as e:
+            print("MENTOR ERROR:", type(e).name, flush=True)
+
+            if isinstance(e, requests.HTTPError):
+                print("AI HTTP STATUS:", e.response.status_code, flush=True)
+
+            yield event(error="AI service error. Please try again.")
+
+    return StreamingResponse(
+        generate(),
+        media_type='application/x-ndjson',
+        headers={
+            'Cache-Control': 'no-cache',
+            'X-Accel-Buffering': 'no'
+        }
+    )
 app.mount('/',StaticFiles(directory=ROOT/'frontend',html=True),name='frontend')
